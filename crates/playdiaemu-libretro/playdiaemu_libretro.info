@@ -1,5 +1,5 @@
 # Software Information
-display_name = "Playdia (PlaydiaEmu)"
+display_name = "Bandai - Playdia (PlaydiaEmu)"
 authors = "Aloys"
 supported_extensions = "cue|zip|iso|bin"
 corename = "playdiaemu"
@@ -14,7 +14,7 @@ systemname = "Playdia"
 systemid = "playdia"
 
 # Libretro Features
-database = "Playdia"
+database = "Bandai - Playdia"
 supports_no_game = "false"
 firmware_count = 0
 savestate = "true"
