@@ -44,7 +44,7 @@ core metadata.
 
 ## Loading Content
 
-1. Open RetroArch and select **Load Core > Playdia (PlaydiaEmu)**.
+1. Open RetroArch and select **Load Core > Bandai - Playdia (PlaydiaEmu)**.
 2. Select **Load Content**.
 3. Choose a `.cue` (preferred), Redump-style `.zip`, `.iso`, or raw `.bin` disc image.
 

@@ -86,7 +86,7 @@ needed:
 1. Run RetroArch once so iOS creates its application folders
 2. Copy disc images into the sandbox with the Files app under
    **On My iPhone/iPad → RetroArch**, or Finder file sharing
-3. Select **Load Core > Playdia (PlaydiaEmu)**, then **Load Content** and pick
+3. Select **Load Core > Bandai - Playdia (PlaydiaEmu)**, then **Load Content** and pick
    a `.cue` (preferred), `.zip`, `.iso`, or raw `.bin`
 
 The core advertises `block_extract`, so a Redump-style ZIP can be selected
