@@ -135,6 +135,7 @@ cat > retroarch/psv_core_setup.h <<'EOF'
 #define PSV_CORE_NAME "PlaydiaEmu"
 #define PSV_CORE_PLAYLIST_FILE "playdia.lpl"
 EOF
+cp res/logo_psv.png retroarch/pkg/vita/assets/ICON0.PNG
 make -C retroarch -f Makefile.vita HAVE_VITAGLES=1 VITA_TITLE_ID=PLAY00001 VITA_TITLE_NAME="PlaydiaEmu RetroArch" -j"$(nproc)"
 # -> retroarch/retroarch_vita.vpk
 ```
