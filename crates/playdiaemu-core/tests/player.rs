@@ -92,6 +92,7 @@ fn interactive_disc(command: u8) -> DiscImage {
                 data: vec![0; SECTOR * 10],
                 sectors: 10,
                 mode2: true,
+                lazy: None,
             },
             Track {
                 number: 2,
@@ -99,6 +100,7 @@ fn interactive_disc(command: u8) -> DiscImage {
                 data: stream,
                 sectors: 220,
                 mode2: true,
+                lazy: None,
             },
         ],
         single: None,

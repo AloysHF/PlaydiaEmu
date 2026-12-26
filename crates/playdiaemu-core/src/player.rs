@@ -200,11 +200,10 @@ impl DiscPlayer {
                 // Skip lead-in / TOC (file_id 0) until stream content (file_id 1) starts.
                 if self.track_index == 0 {
                     for i in 0..track.sectors {
-                        let o = i as usize * 2352;
-                        if o + 16 >= track.data.len() {
+                        let Some(raw) = track.read_raw_sector(i) else {
                             break;
-                        }
-                        if track.data[o + 16] == 1 {
+                        };
+                        if raw.get(16) == Some(&1) {
                             self.track_index = i;
                             break;
                         }
@@ -219,7 +218,7 @@ impl DiscPlayer {
                         break;
                     };
                     self.track_index += 1;
-                    batch.push((track_base + self.track_index - 1, raw.to_vec()));
+                    batch.push((track_base + self.track_index - 1, raw));
                 }
             } else {
                 single_mode = true;

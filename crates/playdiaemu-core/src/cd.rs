@@ -178,12 +178,10 @@ pub fn scan_xa(disc: &DiscImage) -> XaDemux {
         // Multi-track: scan stream track only.
         if let Some(t) = disc.stream_track() {
             for i in 0..t.sectors {
-                let o = i as usize * RAW_SECTOR;
-                if o + RAW_SECTOR > t.data.len() {
+                let Some(raw) = t.read_raw_sector(i) else {
                     break;
-                }
-                let raw = &t.data[o..o + RAW_SECTOR];
-                if let Some(mut sec) = crate::content::parse_raw_sector(raw) {
+                };
+                if let Some(mut sec) = crate::content::parse_raw_sector(&raw) {
                     sec.lba = i;
                     demux.push(&sec);
                 }
