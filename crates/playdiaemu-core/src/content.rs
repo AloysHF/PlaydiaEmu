@@ -2,8 +2,9 @@
 
 use crate::state::crc32;
 use std::fs::File;
-use std::io::{Read, Seek};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use thiserror::Error;
 
 /// A file opened for reading by a [`FileSource`].
@@ -59,6 +60,8 @@ impl FileSource for HostFiles {
 
 pub const RAW_SECTOR: usize = 2352;
 pub const COOKED_SECTOR: usize = 2048;
+/// Large CUE tracks are read through a file handle instead of being kept in RAM.
+const LAZY_TRACK_THRESHOLD: u64 = 32 * 1024 * 1024;
 
 #[derive(Debug, Error)]
 pub enum LoadError {
@@ -88,6 +91,34 @@ pub struct Track {
     pub data: Vec<u8>,
     pub sectors: u32,
     pub mode2: bool,
+    /// File-backed access for tracks too large to keep in memory.
+    pub lazy: Option<Arc<Mutex<File>>>,
+}
+
+impl Track {
+    pub fn data_len(&self) -> usize {
+        (self.sectors as usize).saturating_mul(RAW_SECTOR)
+    }
+
+    pub fn read_raw_sector(&self, index: u32) -> Option<Vec<u8>> {
+        if index >= self.sectors {
+            return None;
+        }
+        if let Some(file) = &self.lazy {
+            let mut file = file.lock().ok()?;
+            let offset = u64::from(index) * RAW_SECTOR as u64;
+            file.seek(SeekFrom::Start(offset)).ok()?;
+            let mut raw = vec![0u8; RAW_SECTOR];
+            file.read_exact(&mut raw).ok()?;
+            return Some(raw);
+        }
+        let offset = index as usize * RAW_SECTOR;
+        if offset + RAW_SECTOR <= self.data.len() {
+            Some(self.data[offset..offset + RAW_SECTOR].to_vec())
+        } else {
+            None
+        }
+    }
 }
 
 /// Loaded disc: optional multi-track CUE, or a single image.
@@ -244,7 +275,17 @@ impl DiscImage {
         // whole disc.
         let mut hasher = crc32fast::Hasher::new();
         for t in &tracks {
-            hasher.update(&t.data);
+            if t.lazy.is_some() {
+                // File-backed tracks are not read up front; a stable metadata
+                // fingerprint still identifies the disc for save states.
+                let name = t.path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                hasher.update(b"lazy-track\0");
+                hasher.update(name.as_bytes());
+                hasher.update(&t.number.to_le_bytes());
+                hasher.update(&t.sectors.to_le_bytes());
+            } else {
+                hasher.update(&t.data);
+            }
         }
         let crc = hasher.finalize();
         Ok(Self {
@@ -263,6 +304,28 @@ impl DiscImage {
         mode2: bool,
         files: &dyn FileSource,
     ) -> Result<Track, LoadError> {
+        if let Ok(meta) = std::fs::metadata(&path) {
+            if meta.len() > LAZY_TRACK_THRESHOLD {
+                if !meta.len().is_multiple_of(RAW_SECTOR as u64) {
+                    return Err(LoadError::BadDiscSize(meta.len() as usize));
+                }
+                let file = match File::open(&path) {
+                    Ok(file) => file,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        return Err(LoadError::MissingBin(path.display().to_string()))
+                    }
+                    Err(e) => return Err(e.into()),
+                };
+                return Ok(Track {
+                    number,
+                    path,
+                    data: Vec::new(),
+                    sectors: (meta.len() / RAW_SECTOR as u64) as u32,
+                    mode2,
+                    lazy: Some(Arc::new(Mutex::new(file))),
+                });
+            }
+        }
         let data = match files.read(&path) {
             Ok(data) => data,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -289,6 +352,7 @@ impl DiscImage {
             data,
             sectors,
             mode2,
+            lazy: None,
         })
     }
 
@@ -299,7 +363,7 @@ impl DiscImage {
             return self
                 .tracks
                 .iter()
-                .max_by_key(|t| t.data.len())
+                .max_by_key(|t| t.sectors)
                 .or_else(|| self.tracks.last());
         }
         None
@@ -355,14 +419,9 @@ impl DiscImage {
     }
 
     /// Read raw sector from a numbered track (1-based).
-    pub fn read_track_sector(&self, track_no: u8, index: u32) -> Option<&[u8]> {
+    pub fn read_track_sector(&self, track_no: u8, index: u32) -> Option<Vec<u8>> {
         let t = self.tracks.iter().find(|t| t.number == track_no)?;
-        let off = index as usize * RAW_SECTOR;
-        if off + RAW_SECTOR <= t.data.len() {
-            Some(&t.data[off..off + RAW_SECTOR])
-        } else {
-            None
-        }
+        t.read_raw_sector(index)
     }
 }
 
