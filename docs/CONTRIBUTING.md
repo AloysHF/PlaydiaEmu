@@ -34,3 +34,15 @@ Do not commit disc images or extracted copyrighted assets.
 
 To understand the Playdia disc format (CDS-XA, F1/F2/F3 markers, XA ADPCM),
 see [Game File Formats](Game-File-Formats.md).
+
+## Testing
+
+Run the unit tests:
+
+```bash
+cargo test --workspace
+```
+
+CI runs formatting, clippy, tests, and a release build on every push and pull
+request (see `.github/workflows/ci.yml`). Prefer `--release` for any real-disc
+decode or visual check; debug builds are for unit tests and fast iteration only.
