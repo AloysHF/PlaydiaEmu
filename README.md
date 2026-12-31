@@ -18,166 +18,40 @@
 
 Playdia is a 1990s Japanese interactive CD console from Bandai. Titles are
 largely full-motion video driven by a CD-XA disc stream, with audio and video
-decoded on a co-processor board. PlaydiaEmu is a Rust workspace that plays
-real CDS-XA content through an HLE disc player with no BIOS required.
-
-## Status
-
-Research-grade but usable for disc playback:
-
-- **HLE disc player** — dual-track MODE2 CUE/BIN streaming, F1/F2/F3 video markers, XA ADPCM audio
-- **Interactive stream control** — finish embedded video before F2 jumps or button choices; held buttons select immediately, choices time out to an F2 80 fallback (or the default slot) after ~10 s
-- **Video** — recovered AK8000 row/VLC decoding produces recognizable 248×216 XRGB8888 game pictures (eight bits per color channel), presented at 4:3; hardware pixel accuracy and display geometry remain unverified
-- **Audio** — Green Book CD-XA ADPCM, resampled to 44100 Hz stereo
-- **Headless playback** — deterministic `run_frame`, save states, and stream diagnostics
-- **Standalone CLI / window** — window / `--headless` HLE player
-- **Libretro core** — RetroArch-compatible cdylib shell
+decoded on a co-processor board. PlaydiaEmu is a Rust workspace that plays real
+CDS-XA content through an HLE disc player with no BIOS required.
 
 ## Features
 
-- **CDS-XA Form 2 streaming** — 2352-byte Mode2 sectors, dual-track CUE/BIN
-- **F1/F2/F3 routing** — video fragments including F2 overflow, F3 padding, and F2 scene navigation
-- **XA ADPCM audio** — 4-bit ADPCM sound groups, 37800/18900 Hz → stereo 44100
-- **Native game video** — 27 rows of 4×4 transform blocks, run/level coefficients, macroblock DC prediction and separate Y/C quantizers; invalid pictures preserve the previous frame
+- **HLE disc player** — dual-track MODE2 CUE/BIN streaming (including Redump-style ZIP), F1/F2/F3 routing with F2 overflow and padding, and Green Book XA ADPCM audio (37800/18900 Hz → 44100 Hz stereo)
+- **Interactive stream control** — finish embedded video before F2 jumps or button choices; held buttons select immediately, and choices time out to an F2 80 fallback (or default slot) after ~10 s
+- **Native game video** — recovered AK8000 row/VLC decoding (27 rows of 4×4 transform blocks, run/level coefficients, macroblock DC prediction, separate Y/C quantizers) producing 248×216 XRGB8888 pictures at 4:3; invalid pictures preserve the previous frame
 - **Save states** — disc identity + CRC envelope; version 6 stores the complete HLE playback state
-- **Headless / inspect tooling** — sector and packet diagnostics without a window
-- **RetroArch integration** — libretro core for frontend use
-- **Browser play** — EmulatorJS core compiled to WebAssembly, with a ready-to-use [online player](https://AloysHF.github.io/PlaydiaEmu/play.html) that runs disc images without uploading them
+- **Headless / inspect tooling** — deterministic `run_frame`, save states, sector/packet diagnostics, and PPM/PNG dumps without a window
+- **Three frontends** — standalone `playdia-emu` window/CLI, libretro core for RetroArch, and a WebAssembly [EmulatorJS core](https://AloysHF.github.io/PlaydiaEmu/play.html) that runs disc images without uploading them
 - **Cross-crate core** — platform-independent `playdiaemu-core` with no host I/O
 
-## Usage
+## Quick Start
 
-### Standalone Mode (HLE, no BIOS)
-
-```powershell
-cargo run --release -p playdiaemu -- path\to\game.cue --headless --frames 180
-# Redump-style ZIP works too (CUE+BIN inside; no extract needed)
-cargo run --release -p playdiaemu -- path\to\game.zip --headless --frames 180
-```
-
-For a reproducible button choice in headless playback, add for example
-`--press-at 120:a` (zero-based host frame; repeat the option for more presses).
-
-Windowed playback:
-
-```powershell
-cargo run --release -p playdiaemu -- path\to\game.cue
-cargo run --release -p playdiaemu -- path\to\game.zip
-```
-
-See the [Standalone Emulator](docs/Standalone-Emulator.md) guide for
-installation, keyboard controls, headless mode, screenshots/PPM dumps, and all
-command-line options.
-
-### RetroArch Mode
-
-Build the libretro core and load a disc image through RetroArch's
-**Load Content** menu. The core uses the same HLE disc player as the
-standalone emulator (no BIOS) and batches XA audio at the host frame rate
-for smooth playback. See [RetroArch Core](docs/RetroArch-Core.md)
-for build, install (cdylib rename + `.info`), RetroPad mapping, features,
-and limitations.
-
-### Browser (EmulatorJS)
-
-Open <https://AloysHF.github.io/PlaydiaEmu/play.html>, then pick a single-file
-`.iso` or a `.zip` containing CUE + BIN. It runs locally in the browser through
-the PlaydiaEmu WebAssembly core with no BIOS; nothing is uploaded. See the
-[EmulatorJS Core](docs/EmulatorJS-Core.md) guide for embedding the core in your
-own EmulatorJS deployment, bundle contents, and controls.
-
-## Building
-
-Requires [Rust](https://www.rust-lang.org/tools/install) (stable).
-
-| Target | Command | Details |
-|--------|---------|---------|
-| Standalone (`playdia-emu`) | `cargo build --release -p playdiaemu` | Binary: `target/release/playdia-emu` (`.exe` on Windows). Full CLI, keys, headless: [Standalone Emulator](docs/Standalone-Emulator.md) |
-| Libretro core | `cargo build --release -p playdiaemu-libretro` | Rename cdylib → `playdiaemu_libretro.<ext>` and install `.info`: [RetroArch Core](docs/RetroArch-Core.md) |
-| EmulatorJS core | `scripts/build-emulatorjs-core.sh` | Needs emsdk, `p7zip`, and the wasm staticlib build: [EmulatorJS Core](docs/EmulatorJS-Core.md) |
-
-### EmulatorJS Core (for the browser)
-
-The browser core links the libretro core into EmulatorJS's RetroArch fork. It
-needs an activated emsdk, `p7zip`, and the pinned nightly toolchain:
+Requires [Rust](https://www.rust-lang.org/tools/install) (stable). Disc images are not included; supply legally obtained content separately.
 
 ```bash
-cargo +nightly build -p playdiaemu-libretro \
-  --target wasm32-unknown-emscripten --profile wasm-release \
-  -Zbuild-std=std,panic_abort
-
-scripts/build-emulatorjs-core.sh
+cargo run --release -p playdiaemu -- path/to/game.cue --headless --frames 180
 ```
 
-The bundle is written to `out/playdia-emu-emulatorjs.zip`. See
-[EmulatorJS Core](docs/EmulatorJS-Core.md) for details.
+- **Desktop**: [Standalone Emulator](docs/Standalone-Emulator.md) — window and headless playback, keyboard controls, screenshots/PPM dumps, and all CLI options
+- **RetroArch**: [RetroArch Core](docs/RetroArch-Core.md) — build, install, RetroPad mapping, features, and limitations
+- **Browser**: [EmulatorJS Core](docs/EmulatorJS-Core.md) — online player, bundle contents, and self-hosting
 
-## Testing
+## Documentation
 
-Run the unit tests:
-
-```powershell
-cargo test --workspace
-```
-
-CI runs formatting, clippy, tests, and a release build on every push and pull
-request (see `.github/workflows/ci.yml`). Prefer `--release` for any real-disc
-decode or visual check; debug builds are for unit tests and fast iteration only.
-
-## Architecture
-
-```
-crates/
-├── playdiaemu-core/            # Platform-independent HLE engine (library)
-│   └── src/
-│       ├── lib.rs              # Crate root
-│       ├── player.rs           # HLE DiscPlayer (Track 2 stream)
-│       ├── cd.rs               # Disc image / CUE/BIN helpers
-│       ├── content.rs          # Disc load (CUE/BIN, ZIP, raw/cooked) + demux types
-│       ├── audio.rs            # XA ADPCM decode + resample
-│       ├── video.rs            # F1 packet assembly / presentation path
-│       ├── video/
-│       │   ├── ak8000.rs       # Native AK8000 entropy / pixel decode
-│       │   └── structure.rs    # Picture header, row markers, F1/F2 fragments
-│       ├── bitstream.rs        # Bit reader
-│       ├── ac_tables.rs        # Coefficient / VLC tables
-│       ├── input.rs            # Button state
-│       └── state.rs            # Save-state envelope
-├── playdiaemu/                 # Standalone binary (→ playdia-emu)
-│   └── src/
-│       ├── main.rs             # Window + CLI (window / --headless)
-│       ├── keyboard.rs         # Default keys + --remap
-│       ├── gamepad.rs          # Physical gamepad (gilrs)
-│       └── gamepad_overlay.rs  # On-screen button overlay
-├── playdiaemu-libretro/        # libretro cdylib (→ playdiaemu_libretro.{dll,so,dylib})
-│   ├── playdiaemu_libretro.info
-│   └── src/
-│       ├── lib.rs              # C ABI entry + core state
-│       ├── api.rs              # retro_* implementation
-│       ├── callbacks.rs        # Frontend callback storage
-│       ├── constants.rs        # Timing, device IDs, performance level
-│       ├── logger.rs           # log → RetroArch log bridge
-│       └── types.rs            # libretro C types
-└── playdiaemu-tools/           # Inspector and research utilities
-    └── src/bin/
-        ├── playdia_inspect.rs  # Sector / F1–F3 / audio counts
-        ├── playdia_scan.rs     # Research scan helper
-        └── playdia_frame.rs    # Decode one packet or --check-all
-```
-
-Standalone and the libretro core both drive the same HLE `DiscPlayer` (no
-BIOS). Sector layout, video markers, and codec notes live in
-[Game File Formats](docs/Game-File-Formats.md).
-
-## Game Compatibility
-
-For the detailed matrix, see [Game Compatibility](docs/Game-Compatibility.md).
-
-## Contributing
-
-Contributions are welcome — compatibility testing, codec research, HLE
-playback, docs, and bug reports. See [CONTRIBUTING.md](docs/CONTRIBUTING.md)
-for details, code style, and the local CI checks.
+- [Architecture](docs/Architecture.md) — crate structure
+- [Game File Formats](docs/Game-File-Formats.md) — CDS-XA, F1/F2/F3 markers, and XA ADPCM
+- [Game Compatibility](docs/Game-Compatibility.md) — detailed compatibility matrix
+- [AK8000 Research](docs/AK8000-Research.md) and [AK8000 Corpus Validation](docs/AK8000-Corpus-Validation.md) — codec findings and validation
+- [Standalone Emulator](docs/Standalone-Emulator.md), [RetroArch Core](docs/RetroArch-Core.md), [Tools](docs/Tools.md)
+- Libretro cores: [Android](docs/Android-Libretro-Core.md), [iOS](docs/iOS-Libretro-Core.md), [PS Vita](docs/PSV-Libretro-Core.md), [Switch](docs/Switch-Libretro-Core.md), [EmulatorJS](docs/EmulatorJS-Core.md)
+- [Release Process](docs/Release-Process.md) and [Contributing](docs/CONTRIBUTING.md)
 
 ## License
 
