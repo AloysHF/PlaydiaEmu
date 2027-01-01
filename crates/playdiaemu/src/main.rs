@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 mod gamepad;
 mod gamepad_overlay;
 mod keyboard;
+mod launcher;
 
 use gamepad::GamepadMapper;
 use keyboard::{KeyboardMapper, RemapSpec};
@@ -83,6 +84,16 @@ struct Cli {
 }
 
 fn main() -> Result<()> {
+    // Bare executable (for example a Windows double-click) opens the shared
+    // launcher instead of printing a CLI error into a console that vanishes.
+    // Any argument keeps the existing command-line behaviour unchanged.
+    if std::env::args_os().len() == 1 {
+        return launcher::run();
+    }
+    run_cli()
+}
+
+fn run_cli() -> Result<()> {
     let cli = Cli::parse();
     let default_log_filter = if cli.debug_logging { "debug" } else { "info" };
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(default_log_filter))

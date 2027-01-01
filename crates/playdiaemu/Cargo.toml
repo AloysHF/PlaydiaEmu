@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 playdiaemu-core = { path = "../playdiaemu-core" }
+emu-shell = { workspace = true }
 anyhow = { workspace = true }
 clap = { workspace = true }
 env_logger = { workspace = true }

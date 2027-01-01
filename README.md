@@ -49,6 +49,12 @@ Research-grade but usable for disc playback:
 
 ### Standalone Mode (HLE, no BIOS)
 
+Running `playdia-emu` without any arguments opens a GUI launcher (pick a
+`.cue`, `.zip`, `.bin`, or `.iso` disc image, or drag it in; preview and copy
+the equivalent command line, and add extra CLI arguments via a picker with
+completions and live validation). Passing any argument keeps the command-line
+behaviour below unchanged.
+
 ```powershell
 cargo run --release -p playdiaemu -- path\to\game.cue --headless --frames 180
 # Redump-style ZIP works too (CUE+BIN inside; no extract needed)
